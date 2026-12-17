@@ -1,3 +1,5 @@
+import { CurrencyCode, isCurrencyCode, LEGACY_CURRENCY } from '@shared/geo/countries';
+
 import {
   ChargeInput,
   CheckoutInput,
@@ -26,6 +28,11 @@ export class SimulatedGateway extends PaymentGateway {
   readonly available = true;
   readonly supportsRecurring = true;
 
+  /** No cobra de verdad, así que «cobra» en cualquier moneda del catálogo. */
+  supportsCurrency(_currency: CurrencyCode): boolean {
+    return true;
+  }
+
   constructor(private readonly frontendUrl: string) {
     super();
   }
@@ -34,7 +41,9 @@ export class SimulatedGateway extends PaymentGateway {
     const url = new URL('/pagos/simulado', this.frontendUrl);
 
     url.searchParams.set('referencia', input.reference);
-    url.searchParams.set('monto', String(input.amountCop));
+    // En la unidad mínima de la moneda: la página formatea con `moneda`.
+    url.searchParams.set('monto', String(input.amount.amount));
+    url.searchParams.set('moneda', input.amount.currency);
     url.searchParams.set('concepto', input.description);
     url.searchParams.set('volver', input.redirectUrl);
 
@@ -71,7 +80,7 @@ export class SimulatedGateway extends PaymentGateway {
       reference: input.reference,
       transactionId: `sim-${input.reference}`,
       status: 'approved',
-      amountCop: input.amountCop,
+      amount: input.amount,
       method: this.name,
     });
   }
@@ -80,18 +89,49 @@ export class SimulatedGateway extends PaymentGateway {
    * Acá no hay firma que comprobar: el «evento» lo manda nuestro propio
    * frontend. Por eso esta pasarela solo se enciende a mano y nunca es la de
    * por defecto.
+   *
+   * El cuerpo es `{ reference, amount, currency }`, con el monto en la unidad
+   * mínima. `{ reference, amountCop }` se sigue aceptando mientras la página
+   * simulada del frontend lo mande: es en pesos colombianos, como dice el
+   * nombre.
    */
   parseEvent(body: unknown): PaymentEvent | null {
-    const event = body as { reference?: unknown; amountCop?: unknown } | null;
+    const event = body as {
+      reference?: unknown;
+      amount?: unknown;
+      currency?: unknown;
+      amountCop?: unknown;
+    } | null;
 
     if (!event || typeof event.reference !== 'string') return null;
+
+    const amount = readAmount(event);
+
+    if (!amount) return null;
 
     return {
       reference: event.reference,
       transactionId: `sim-${event.reference}`,
       status: 'approved',
-      amountCop: typeof event.amountCop === 'number' ? event.amountCop : 0,
+      amount,
       method: this.name,
     };
   }
+}
+
+function readAmount(event: {
+  amount?: unknown;
+  currency?: unknown;
+  amountCop?: unknown;
+}): PaymentEvent['amount'] | null {
+  if (event.amount !== undefined || event.currency !== undefined) {
+    if (typeof event.amount !== 'number' || !isCurrencyCode(event.currency)) return null;
+
+    return { amount: event.amount, currency: event.currency };
+  }
+
+  return {
+    amount: typeof event.amountCop === 'number' ? event.amountCop : 0,
+    currency: LEGACY_CURRENCY,
+  };
 }

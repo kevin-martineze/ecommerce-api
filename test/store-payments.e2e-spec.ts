@@ -58,7 +58,8 @@ interface Account {
 interface Link {
   url: string;
   reference: string;
-  amountCop: number;
+  amount: number;
+  currency: string;
   widget: { publicKey: string } | null;
   message?: string;
 }
@@ -98,15 +99,19 @@ describe('Pagos de la tienda (e2e)', () => {
   const verPedido = () => pub<PublicOrder>('GET', `/orders/${pedido.number}?token=${pedido.token}`);
 
   /** Lo que hace la pasarela de la tienda cuando el pago se aprueba. */
-  const avisar = (reference: string, amountCop: number) =>
-    api.call('POST', `/payments/events/${shop.storeId}`, undefined, { reference, amountCop });
+  const avisar = (reference: string, amount: number) =>
+    api.call('POST', `/payments/events/${shop.storeId}`, undefined, {
+      reference,
+      amount,
+      currency: 'COP',
+    });
 
   /**
    * Lo mismo, pero por la URL de la plataforma: la tienda cobra con la misma
    * cuenta de Wompi que Globerce, y Wompi solo tiene una URL de eventos.
    */
-  const avisarPlataforma = (reference: string, amountCop: number) =>
-    api.call('POST', '/payments/events', undefined, { reference, amountCop });
+  const avisarPlataforma = (reference: string, amount: number) =>
+    api.call('POST', '/payments/events', undefined, { reference, amount, currency: 'COP' });
 
   /** Otro pedido igual al primero, para lo que no se puede probar dos veces. */
   const nuevoPedido = async (): Promise<OrderCreated> => {
@@ -246,7 +251,8 @@ describe('Pagos de la tienda (e2e)', () => {
       });
 
       expect(status).toBe(201);
-      expect(body.amountCop).toBe(pedido.total);
+      expect(body.amount).toBe(pedido.total);
+      expect(body.currency).toBe('COP');
       expect(body.reference).toContain('ord-');
       // Con la pasarela simulada no hay widget: la página sigue por redirección.
       expect(body.widget).toBeNull();
@@ -283,7 +289,7 @@ describe('Pagos de la tienda (e2e)', () => {
         redirectUrl: 'http://localhost:5173/pedido/1',
       });
 
-      await avisar(cobro.body.reference, cobro.body.amountCop);
+      await avisar(cobro.body.reference, cobro.body.amount);
 
       const { body } = await verPedido();
 
@@ -299,7 +305,7 @@ describe('Pagos de la tienda (e2e)', () => {
       });
 
       // Las pasarelas reintentan: el mismo pago no puede volver a marcar nada.
-      await avisar(cobro.body.reference, cobro.body.amountCop);
+      await avisar(cobro.body.reference, cobro.body.amount);
 
       expect((await verPedido()).body.paidAt).toBe(antes.paidAt);
     });
@@ -322,7 +328,7 @@ describe('Pagos de la tienda (e2e)', () => {
         redirectUrl: 'http://localhost:5173/pedido/3',
       });
 
-      const respuesta = await avisarPlataforma(cobro.body.reference, cobro.body.amountCop);
+      const respuesta = await avisarPlataforma(cobro.body.reference, cobro.body.amount);
 
       expect(respuesta.status).toBe(200);
 
@@ -342,7 +348,7 @@ describe('Pagos de la tienda (e2e)', () => {
         '00000000-0000-4000-8000-000000000000',
       );
 
-      await avisar(ajena, cobro.body.amountCop);
+      await avisar(ajena, cobro.body.amount);
 
       const { body } = await pub<PublicOrder>('GET', `/orders/${otro.number}?token=${otro.token}`);
 

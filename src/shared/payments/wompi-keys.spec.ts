@@ -190,7 +190,11 @@ describe('WompiGateway.setup', () => {
 });
 
 describe('cada llamada de WompiGateway va al entorno de su llave', () => {
-  const origen = { reference: 'sub-1', amountCop: 49000, description: 'Plan' };
+  const origen = {
+    reference: 'sub-1',
+    amount: { amount: 49000, currency: 'COP' as const },
+    description: 'Plan',
+  };
 
   it('createPaymentSource con llave de pruebas va a sandbox', async () => {
     const llamadas = fetchFalso({ status: 201, body: { data: { id: 7 } } });

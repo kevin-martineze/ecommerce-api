@@ -9,7 +9,14 @@
  * navegador puede volver por una URL cualquiera, o no volver nunca. Se confirma
  * con el evento firmado que manda la pasarela. Por eso `parseEvent` es parte
  * del contrato y no un detalle de cada implementación.
+ *
+ * Los montos viajan como `Money`: entero en la unidad mínima, con su moneda.
+ * Cada pasarela traduce a lo que pide su API (centavos, decimales) y rechaza
+ * la moneda que no cobra, en vez de cobrar un número que significa otra cosa.
  */
+
+import type { CurrencyCode } from '@shared/geo/countries';
+import type { Money } from '@shared/money/money';
 
 export interface GatewayCredentials {
   publicKey: string;
@@ -23,7 +30,7 @@ export interface GatewayCredentials {
 export interface CheckoutInput {
   /** Nuestra referencia. Vuelve en el evento y es lo que dice a qué corresponde el pago. */
   reference: string;
-  amountCop: number;
+  amount: Money;
   description: string;
   customerEmail?: string;
   /** A dónde vuelve quien pagó. Es cortesía, no la confirmación. */
@@ -37,7 +44,7 @@ export interface CheckoutInput {
  */
 export interface WidgetConfig {
   publicKey: string;
-  currency: 'COP';
+  currency: CurrencyCode;
   amountInCents: number;
   reference: string;
   integritySignature: string;
@@ -87,7 +94,7 @@ export interface PaymentSource {
 
 export interface ChargeInput {
   reference: string;
-  amountCop: number;
+  amount: Money;
   description: string;
   customerEmail: string;
   paymentSourceId: string;
@@ -100,8 +107,23 @@ export interface PaymentEvent {
   /** El identificador de la pasarela. Lo que hace que un pago no se aplique dos veces. */
   transactionId: string;
   status: PaymentStatus;
-  amountCop: number;
+  /** Lo que la pasarela dice que se cobró, en la moneda en que lo cobró. */
+  amount: Money;
   method: string;
+}
+
+/**
+ * La pasarela no cobra en esa moneda. Se lanza antes de armar nada: un cobro
+ * en pesos colombianos por un pedido en pesos mexicanos cobraría otra cifra.
+ */
+export class UnsupportedCurrencyError extends Error {
+  constructor(
+    readonly gateway: string,
+    readonly currency: CurrencyCode,
+  ) {
+    super(`La pasarela ${gateway} no cobra en ${currency}.`);
+    this.name = 'UnsupportedCurrencyError';
+  }
 }
 
 export abstract class PaymentGateway {
@@ -119,6 +141,9 @@ export abstract class PaymentGateway {
    * que se cobre sola es, hoy, tarjeta.
    */
   abstract readonly supportsRecurring: boolean;
+
+  /** Si puede cobrar en esa moneda. Quien arma un cobro pregunta antes. */
+  abstract supportsCurrency(currency: CurrencyCode): boolean;
 
   abstract checkout(input: CheckoutInput, credentials?: GatewayCredentials): CheckoutSession;
 

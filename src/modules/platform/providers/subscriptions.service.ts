@@ -11,6 +11,8 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Payment, Plan, StoreStatus } from '@prisma/client';
 import { Env } from '@shared/config/env';
+import { LEGACY_CURRENCY } from '@shared/geo/countries';
+import { Money } from '@shared/money/money';
 import { PaymentEvent, PaymentGateway } from '@shared/payments/gateway';
 import {
   BillingSetupDto,
@@ -145,7 +147,7 @@ export class SubscriptionsService {
 
     const session = gateway.checkout({
       reference,
-      amountCop: plan.priceCop,
+      amount: planPrice(plan),
       description: `Globerce · plan ${plan.name} · ${store.name}`,
       redirectUrl: `${this.config.get('FRONTEND_URL', { infer: true })}/admin/plan`,
     });
@@ -340,7 +342,7 @@ export class SubscriptionsService {
     try {
       const event = await gateway.charge({
         reference,
-        amountCop: plan.priceCop,
+        amount: planPrice(plan),
         description: `Globerce · plan ${plan.name} · ${store.name}`,
         customerEmail: await this.billingEmail(store.id),
         paymentSourceId: sourceId,
@@ -443,10 +445,11 @@ export class SubscriptionsService {
 
     const plan = await this.plan(destino.planCode);
 
-    // El monto tiene que ser el del plan: un pago por menos no compra un mes.
-    if (event.amountCop < plan.priceCop) {
+    // El monto tiene que ser el del plan, en su moneda: un pago por menos no
+    // compra un mes.
+    if (event.amount.currency !== LEGACY_CURRENCY || event.amount.amount < plan.priceCop) {
       this.logger.warn(
-        `Pago ${event.transactionId} por ${event.amountCop} cuando el plan ${plan.code} vale ${plan.priceCop}.`,
+        `Pago ${event.transactionId} por ${event.amount.amount} ${event.amount.currency} cuando el plan ${plan.code} vale ${plan.priceCop}.`,
       );
 
       return;
@@ -478,7 +481,7 @@ export class SubscriptionsService {
       await tx.payment.create({
         data: {
           storeId: destino.storeId,
-          amountCop: event.amountCop,
+          amountCop: event.amount.amount,
           periodStart: desde,
           periodEnd: hasta,
           method: event.method,
@@ -516,7 +519,7 @@ export class SubscriptionsService {
       data: {
         storeId: destino.storeId,
         storeName: store.name,
-        amountCop: event.amountCop,
+        amountCop: event.amount.amount,
         planCode: plan.code,
       },
     });
@@ -629,4 +632,13 @@ function parseReference(reference: string): { storeId: string; planCode: string 
   if (partes.length !== 8 || partes[0] !== SUB_PREFIX) return null;
 
   return { storeId: partes.slice(1, 6).join('-'), planCode: partes[6] ?? '' };
+}
+
+/**
+ * El precio del plan, como lo cobra la pasarela. El plan de Globerce se cobra
+ * en pesos colombianos hasta que haya precio por moneda (B5 del plan
+ * multipaís).
+ */
+function planPrice(plan: Plan): Money {
+  return { amount: plan.priceCop, currency: LEGACY_CURRENCY };
 }

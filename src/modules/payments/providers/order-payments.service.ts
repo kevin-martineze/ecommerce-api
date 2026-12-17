@@ -4,6 +4,7 @@ import { BadRequestException, Inject, Injectable, Logger, NotFoundException } fr
 import { ConfigService } from '@nestjs/config';
 import { Env } from '@shared/config/env';
 import { OrderCheckoutDto, PaymentLinkDto } from '@shared/dtos/payments/payments.dto';
+import { currencyOf } from '@shared/geo/countries';
 import { PaymentEvent, PaymentGateway } from '@shared/payments/gateway';
 import { safeReturnUrl } from '@shared/payments/return-url';
 import { PrismaService } from '@db/prisma.service';
@@ -66,7 +67,14 @@ export class OrderPaymentsService {
     const order = await this.prisma.forStore(store.id, (tx) =>
       tx.order.findFirst({
         where: { storeId: store.id, number, publicToken: dto.token },
-        select: { id: true, total: true, paymentStatus: true, status: true, customerName: true },
+        select: {
+          id: true,
+          total: true,
+          currency: true,
+          paymentStatus: true,
+          status: true,
+          customerName: true,
+        },
       }),
     );
 
@@ -82,12 +90,23 @@ export class OrderPaymentsService {
       throw new BadRequestException('Ese pedido está cancelado.');
     }
 
+    // El pedido se cobra en la moneda en que se hizo. Una pasarela que no la
+    // cobra no arma nada: cobraría el mismo número en otra moneda.
+    const amount = { amount: order.total, currency: currencyOf(order.currency) };
+
+    if (!gateway.supportsCurrency(amount.currency)) {
+      throw new BadRequestException({
+        message: 'Esta tienda todavía no puede cobrar en línea en su moneda.',
+        error: 'currency_not_supported',
+      });
+    }
+
     const redirectUrl = await this.returnUrl(store, dto.redirectUrl);
 
     const session = gateway.checkout(
       {
         reference: orderReference(store.id, order.id),
-        amountCop: order.total,
+        amount,
         description: `${store.name} · pedido #${number}`,
         redirectUrl,
       },
@@ -106,7 +125,8 @@ export class OrderPaymentsService {
     return {
       url: session.url,
       reference: session.reference,
-      amountCop: order.total,
+      amount: amount.amount,
+      currency: amount.currency,
       widget: session.widget,
     };
   }
@@ -148,6 +168,7 @@ export class OrderPaymentsService {
           id: true,
           number: true,
           total: true,
+          currency: true,
           paymentStatus: true,
           paymentReference: true,
         },
@@ -170,11 +191,11 @@ export class OrderPaymentsService {
         return null;
       }
 
-      // Un pago por menos del total no paga el pedido. Queda anotado como
-      // fallido para que la tienda lo vea y decida.
-      if (event.amountCop < order.total) {
+      // Un pago por menos del total, o en otra moneda, no paga el pedido.
+      // Queda anotado como fallido para que la tienda lo vea y decida.
+      if (event.amount.currency !== order.currency || event.amount.amount < order.total) {
         this.logger.warn(
-          `Pago ${event.transactionId} por ${event.amountCop} sobre un pedido de ${order.total}.`,
+          `Pago ${event.transactionId} por ${event.amount.amount} ${event.amount.currency} sobre un pedido de ${order.total} ${order.currency}.`,
         );
 
         await tx.order.updateMany({

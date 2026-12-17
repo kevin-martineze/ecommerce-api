@@ -7,7 +7,35 @@ import type { Method, Session, TestApp } from './utils/test-app';
  * Una tienda colombiana tiene que quedar exactamente como estaba: pesos
  * enteros, sin migrar nada.
  */
+process.env.PAYMENTS_DRIVER = 'simulated';
+process.env.PAYMENTS_SECRET = 'un secreto de plataforma para las pruebas';
+
 jest.setTimeout(60_000);
+
+/** La verificación de la cuenta de comercio no sale a Wompi: se simula. */
+const fetchReal = globalThis.fetch;
+
+function stubWompiMerchant(): void {
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input instanceof Request ? input.url : input);
+
+    if (!url.includes('wompi.co/v1/merchants/info')) return fetchReal(input, init);
+
+    return Promise.resolve(
+      new Response(JSON.stringify({ data: { name: 'Tienda de prueba', email: 'x@y.co' } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+  }) as typeof fetch;
+}
+
+interface PaymentLink {
+  url: string;
+  reference: string;
+  amount: number;
+  currency: string;
+}
 
 interface Region {
   country: string;
@@ -66,6 +94,8 @@ describe('País y moneda de la tienda (e2e)', () => {
   };
 
   beforeAll(async () => {
+    stubWompiMerchant();
+
     const { startTestApp } = await import('./utils/test-app');
 
     api = await startTestApp();
@@ -74,6 +104,7 @@ describe('País y moneda de la tienda (e2e)', () => {
   });
 
   afterAll(async () => {
+    globalThis.fetch = fetchReal;
     await api?.close();
   });
 
@@ -291,6 +322,75 @@ describe('País y moneda de la tienda (e2e)', () => {
 
       expect(status).toBe(200);
       expect(body).toMatchObject({ country: 'CO', currency: 'COP', currencyDecimals: 0 });
+    });
+  });
+
+  describe('cobrar en pesos mexicanos', () => {
+    let pedido: OrderCreated;
+
+    const cobrar = () =>
+      pub<PaymentLink>(mexico, 'POST', `/orders/${pedido.number}/checkout`, {
+        token: pedido.token,
+        redirectUrl: 'http://localhost:5173/pedido/1',
+      });
+
+    const verPedido = () =>
+      pub<{ paymentStatus: string; total: number; currency: string }>(
+        mexico,
+        'GET',
+        `/orders/${pedido.number}?token=${pedido.token}`,
+      );
+
+    /** Lo que manda la página de la pasarela simulada cuando se aprueba. */
+    const avisar = (body: object) =>
+      api.call('POST', `/payments/events/${mexico.storeId}`, undefined, body);
+
+    beforeAll(async () => {
+      const cuenta = await panel(mexico, 'PUT', '/payments', {
+        publicKey: 'pub_test_llave_publica',
+        privateKey: 'prv_test_llave_privada',
+        integritySecret: 'secreto-de-integridad-de-prueba',
+        eventsSecret: 'secreto-de-eventos-de-prueba',
+      });
+
+      if (cuenta.status !== 200) {
+        throw new Error(`No se pudo conectar la cuenta: ${cuenta.status}`);
+      }
+
+      // $499.00 de prenda y $99.50 de envío.
+      pedido = (await placeOrder(mexico, 49_900, 9_950)).body;
+    });
+
+    it('el enlace cobra el total en centavos, en la moneda del pedido', async () => {
+      const { status, body } = await cobrar();
+
+      expect(status).toBe(201);
+      expect(body).toMatchObject({ amount: 59_850, currency: 'MXN' });
+
+      const params = new URL(body.url).searchParams;
+
+      expect(params.get('monto')).toBe('59850');
+      expect(params.get('moneda')).toBe('MXN');
+    });
+
+    it('un pago en otra moneda no paga el pedido, aunque el número coincida', async () => {
+      const { body } = await cobrar();
+
+      await avisar({ reference: body.reference, amount: 59_850, currency: 'COP' });
+
+      expect((await verPedido()).body.paymentStatus).toBe('FAILED');
+    });
+
+    it('el pago en pesos mexicanos, por el total, lo marca pagado', async () => {
+      const { body } = await cobrar();
+
+      await avisar({ reference: body.reference, amount: 59_850, currency: 'MXN' });
+
+      expect((await verPedido()).body).toMatchObject({
+        paymentStatus: 'PAID',
+        total: 59_850,
+        currency: 'MXN',
+      });
     });
   });
 });
