@@ -26,6 +26,9 @@ import {
   ThemeHero,
 } from '@shared/content/theme';
 import { Trim } from '@shared/dtos/transforms';
+import { COUNTRY_CODES, CountryCode, CURRENCY_CODES, CurrencyCode } from '@shared/geo/countries';
+
+export const CURRENCY_NOT_CHARGEABLE = 'Ninguna pasarela de tu país cobra en esa moneda.';
 
 /** Lo que la tienda le ajusta a su plantilla. Cada `null` es «lo que diga la plantilla». */
 export class StoreThemeDto {
@@ -118,6 +121,18 @@ export class StoreSettingsDto {
   })
   publicUrl!: string;
 
+  @ApiProperty({ enum: COUNTRY_CODES, description: 'País de la tienda. No cambia.' })
+  country!: CountryCode;
+
+  @ApiProperty({ enum: CURRENCY_CODES, description: 'Moneda de todos los montos de la tienda.' })
+  currency!: CurrencyCode;
+
+  @ApiProperty({ enum: [0, 2], description: 'Los montos son enteros en la unidad mínima.' })
+  currencyDecimals!: 0 | 2;
+
+  @ApiProperty({ example: 'es-CO' })
+  locale!: string;
+
   @ApiProperty()
   updatedAt!: Date;
 }
@@ -193,6 +208,19 @@ export class UpdateStoreSettingsDto {
   @Trim()
   @IsIn(STOREFRONT_TEMPLATES, { message: 'Elige una de las plantillas disponibles.' })
   template?: string;
+
+  /**
+   * La moneda en que vende la tienda. Solo una que alguna pasarela de su país
+   * cobre, y solo mientras no tenga pedidos: después, cambiarla convertiría en
+   * mentira cada pedido viejo.
+   */
+  @ApiPropertyOptional({
+    enum: CURRENCY_CODES,
+    description: 'Solo mientras la tienda no tenga pedidos (409 si ya tiene).',
+  })
+  @IsOptional()
+  @IsIn(CURRENCY_CODES, { message: CURRENCY_NOT_CHARGEABLE })
+  currency?: CurrencyCode;
 
   @ApiPropertyOptional({
     type: UpdateStoreThemeDto,

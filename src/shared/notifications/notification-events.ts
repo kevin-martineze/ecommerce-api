@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CURRENCY_CODES, LEGACY_CURRENCY } from '@shared/geo/countries';
 
 /**
  * Qué puede decir un aviso, por tipo.
@@ -18,6 +19,11 @@ import { z } from 'zod';
 const id = z.string().uuid();
 const money = z.number().int().nonnegative();
 const storeName = z.string().min(1).max(200);
+/**
+ * La moneda del pedido: `total` va en su unidad mínima. Los avisos guardados
+ * antes de multipaís no la traen y eran todos de tiendas en pesos colombianos.
+ */
+const currency = z.enum(CURRENCY_CODES).default(LEGACY_CURRENCY);
 
 const orderPlaced = z.object({
   type: z.literal('ORDER_PLACED'),
@@ -26,6 +32,7 @@ const orderPlaced = z.object({
       orderId: id,
       number: z.number().int().positive(),
       total: money,
+      currency,
       itemCount: z.number().int().positive(),
       /** Si el pedido ya llegó pagado (pago en línea aprobado al crearlo). */
       paid: z.boolean(),
@@ -40,6 +47,7 @@ const orderPaid = z.object({
       orderId: id,
       number: z.number().int().positive(),
       total: money,
+      currency,
     })
     .strict(),
 });

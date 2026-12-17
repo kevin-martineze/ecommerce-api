@@ -21,7 +21,7 @@ const HASH = '$argon2id$v=19$m=65536,t=3,p=4$hash-que-no-debe-salir';
 const GOOGLE_SUB = '1098765432101234567890';
 const LINKED_AT = new Date('2026-11-19T12:00:00.000Z');
 
-const store = { id: 'store-1', name: 'Tienda', slug: 'tienda' };
+const store = { id: 'store-1', name: 'Tienda', slug: 'tienda', country: 'CO', currency: 'COP' };
 
 interface State {
   /** Si la cuenta tiene contraseña. Por defecto, sí. */

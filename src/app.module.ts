@@ -16,6 +16,7 @@ import { CatalogModule } from '@modules/catalog/catalog.module';
 import { CommerceModule } from '@modules/commerce/commerce.module';
 import { ContentModule } from '@modules/content/content.module';
 import { DomainsModule } from '@modules/domains/domains.module';
+import { GeoModule } from '@modules/geo/geo.module';
 import { HealthModule } from '@modules/health/health.module';
 import { NotificationsModule } from '@modules/notifications/notifications.module';
 import { OrdersModule } from '@modules/orders/orders.module';
@@ -58,6 +59,7 @@ import { PrismaModule } from '@db/prisma.module';
     ContentModule,
     CommerceModule,
     DomainsModule,
+    GeoModule,
     StorefrontModule,
     OrdersModule,
     PlatformModule,

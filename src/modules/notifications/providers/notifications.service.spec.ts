@@ -32,7 +32,7 @@ describe('NotificationsService: nunca tumba a quien avisa', () => {
     await expect(
       notifications.notifyStore(STORE, {
         type: 'ORDER_PAID',
-        data: { orderId: ORDER, number: 1, total: 89900 },
+        data: { orderId: ORDER, number: 1, total: 89900, currency: 'COP' },
       }),
     ).resolves.toBeUndefined();
     expect(bus.publish).not.toHaveBeenCalled();

@@ -26,6 +26,7 @@ describe('Registro (e2e)', () => {
       fullName: 'Prueba registro',
       storeName: 'Prueba registro',
       whatsappPhone: '573001234567',
+      country: 'CO',
       ...body,
     });
 

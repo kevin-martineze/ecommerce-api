@@ -29,4 +29,7 @@ export const RESERVED_SLUGS = [
   'soporte',
   'status',
   'globerce',
+  // No es un subdominio de la plataforma: es `/public/countries`, que comparte
+  // prefijo con `/public/:storeSlug` y le ganaría a una tienda con ese slug.
+  'countries',
 ] as const;

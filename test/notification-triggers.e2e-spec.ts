@@ -132,6 +132,7 @@ describe('Disparadores de avisos (e2e)', () => {
         orderId: order.id,
         number: order.number,
         total: order.total,
+        currency: 'COP',
         itemCount: 2,
         paid: false,
       });
@@ -153,21 +154,21 @@ describe('Disparadores de avisos (e2e)', () => {
         reference,
         transactionId: 'tx-parcial',
         status: 'approved',
-        amountCop: order.total - 1,
+        amount: { amount: order.total - 1, currency: 'COP' },
         method: 'prueba',
       });
       await payments.applyPayment(owner.storeId, {
         reference,
         transactionId: 'tx-pendiente',
         status: 'pending',
-        amountCop: order.total,
+        amount: { amount: order.total, currency: 'COP' },
         method: 'prueba',
       });
       await payments.applyPayment(owner.storeId, {
         reference,
         transactionId: 'tx-rechazado',
         status: 'declined',
-        amountCop: order.total,
+        amount: { amount: order.total, currency: 'COP' },
         method: 'prueba',
       });
 
@@ -180,7 +181,7 @@ describe('Disparadores de avisos (e2e)', () => {
         reference: `ord-${order.id}`,
         transactionId: 'tx-bueno',
         status: 'approved',
-        amountCop: order.total,
+        amount: { amount: order.total, currency: 'COP' },
         method: 'prueba',
       };
 
@@ -198,6 +199,7 @@ describe('Disparadores de avisos (e2e)', () => {
         orderId: order.id,
         number: order.number,
         total: order.total,
+        currency: 'COP',
       });
     });
 
@@ -206,7 +208,7 @@ describe('Disparadores de avisos (e2e)', () => {
         reference: `ord-${order.id}`,
         transactionId: 'tx-otro',
         status: 'approved',
-        amountCop: order.total,
+        amount: { amount: order.total, currency: 'COP' },
         method: 'prueba',
       });
 
@@ -234,7 +236,7 @@ describe('Disparadores de avisos (e2e)', () => {
         reference: `sub-${owner.storeId}-${plan.code}-abcd1234`,
         transactionId: `tx-plan-${owner.storeId}`,
         status: 'approved',
-        amountCop: plan.price_cop,
+        amount: { amount: plan.price_cop, currency: 'COP' },
         method: 'prueba',
       };
       const subscriptions = api.get(SubscriptionsService);

@@ -1,6 +1,9 @@
 import { createHash } from 'node:crypto';
 
+import { fromCents, Money, toCents } from '@shared/money/money';
 import { timingSafeEqualString } from '@shared/utils/secrets';
+
+import type { CurrencyCode } from '@shared/geo/countries';
 
 import {
   ChargeInput,
@@ -13,6 +16,7 @@ import {
   PaymentSourceInput,
   PaymentStatus,
   SetupInfo,
+  UnsupportedCurrencyError,
   WidgetConfig,
 } from './gateway';
 import { fetchMerchant, WompiMerchant, wompiBaseUrlOf } from './wompi-keys';
@@ -26,12 +30,19 @@ import { fetchMerchant, WompiMerchant, wompiBaseUrlOf } from './wompi-keys';
  *
  * Los montos viajan en centavos. En Colombia el peso no tiene centavos, pero
  * la API los pide igual, y confundir la unidad es cobrar cien veces de más:
- * la conversión vive solo acá.
+ * la conversión es `toCents`, y nadie más la hace.
+ *
+ * Wompi es de Colombia y cobra solo pesos colombianos. Cualquier otra moneda
+ * se rechaza con `UnsupportedCurrencyError` antes de armar nada.
  */
 export class WompiGateway extends PaymentGateway {
   readonly name = 'wompi';
   readonly available = true;
   readonly supportsRecurring = true;
+
+  supportsCurrency(currency: CurrencyCode): boolean {
+    return currency === CURRENCY;
+  }
 
   constructor(
     private readonly checkoutUrl: string,
@@ -42,7 +53,7 @@ export class WompiGateway extends PaymentGateway {
 
   checkout(input: CheckoutInput, credentials?: GatewayCredentials): CheckoutSession {
     const keys = this.keysOf(credentials);
-    const cents = toCents(input.amountCop);
+    const cents = this.centsOf(input.amount);
     const url = new URL(this.checkoutUrl);
     // Una sola firma para la URL y para el widget: si fueran dos cálculos, podrían divergir.
     // Sin esta firma Wompi rechaza el pago: es lo que impide que alguien cambie el
@@ -97,6 +108,10 @@ export class WompiGateway extends PaymentGateway {
 
     if (!checksum || !Array.isArray(properties) || !transaction) return null;
 
+    // Wompi cobra solo en pesos colombianos. Un evento en otra moneda no es
+    // nada que esta API haya pedido cobrar.
+    if (transaction.currency !== undefined && transaction.currency !== CURRENCY) return null;
+
     const concatenado = properties
       .map((path) => String(valueAt(event.data, path.replace(/^transaction\./, 'transaction.'))))
       .join('');
@@ -109,7 +124,7 @@ export class WompiGateway extends PaymentGateway {
       reference: transaction.reference,
       transactionId: transaction.id,
       status: toStatus(transaction.status),
-      amountCop: Math.round(transaction.amount_in_cents / 100),
+      amount: fromCents(transaction.amount_in_cents, CURRENCY),
       method: transaction.payment_method_type?.toLowerCase() ?? this.name,
     };
   }
@@ -198,7 +213,7 @@ export class WompiGateway extends PaymentGateway {
    */
   async charge(input: ChargeInput, credentials?: GatewayCredentials): Promise<PaymentEvent> {
     const keys = this.keysOf(credentials);
-    const cents = toCents(input.amountCop);
+    const cents = this.centsOf(input.amount);
 
     const created = await this.post<WompiTransaction>(
       keys.publicKey,
@@ -225,7 +240,7 @@ export class WompiGateway extends PaymentGateway {
       reference: transaction.reference ?? input.reference,
       transactionId: transaction.id,
       status: toStatus(transaction.status ?? ''),
-      amountCop: Math.round((transaction.amount_in_cents ?? cents) / 100),
+      amount: fromCents(transaction.amount_in_cents ?? cents, CURRENCY),
       method: transaction.payment_method_type?.toLowerCase() ?? 'card',
     };
   }
@@ -269,6 +284,15 @@ export class WompiGateway extends PaymentGateway {
     return JSON.parse(text) as T;
   }
 
+  /** El monto en centavos, si es en pesos colombianos. Otra moneda no se cobra acá. */
+  private centsOf(amount: Money): number {
+    if (!this.supportsCurrency(amount.currency)) {
+      throw new UnsupportedCurrencyError(this.name, amount.currency);
+    }
+
+    return toCents(amount);
+  }
+
   /** Las llaves de la tienda si las hay; si no, las de la plataforma. */
   private keysOf(credentials?: GatewayCredentials): GatewayCredentials {
     const keys = credentials ?? this.platform;
@@ -279,7 +303,8 @@ export class WompiGateway extends PaymentGateway {
   }
 }
 
-const CURRENCY = 'COP';
+/** La única moneda que cobra Wompi. */
+const CURRENCY: CurrencyCode = 'COP';
 
 interface WompiPaymentSource {
   data?: { id?: number | string; public_data?: { brand?: string; last_four?: string } };
@@ -305,14 +330,10 @@ interface WompiEvent {
       reference: string;
       status: string;
       amount_in_cents: number;
+      currency?: string;
       payment_method_type?: string;
     };
   };
-}
-
-/** El peso colombiano no tiene centavos, pero la API los pide. */
-function toCents(amountCop: number): number {
-  return Math.round(amountCop) * 100;
 }
 
 function sha256(value: string): string {

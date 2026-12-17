@@ -235,7 +235,7 @@ dominio. Cuando dos dominios necesitan lo mismo, sube a `shared/`.
 | Cobro manual al principio           | Pasarela desde el día 1      | El modelo de datos de suscripción queda listo; integrar Wompi o Stripe es enchufar después                       |
 | Prisma                              | Drizzle, SQL crudo           | Es lo que ya se usa en `bookings-api`, el otro API sobre Postgres                                                |
 | Fastify                             | Express                      | Es la convención de los `micro-*`, con helmet, cors y rate-limit ya resueltos                                    |
-| Dinero en enteros COP               | Decimal o float              | El peso no usa decimales y un float no puede representar dinero                                                  |
+| Dinero en enteros, unidad mínima    | Decimal o float              | Un float no puede representar dinero. COP y CLP sin decimales, MXN y PEN en centavos (`geo/countries.ts`)        |
 | Slugs únicos por tienda             | Únicos globales              | Que dos tiendas tengan `vestido-negro` es lo normal, no un conflicto                                             |
 | `PlatformAdmin` en tabla aparte     | Campo `role` en `users`      | Un booleano en `users` lo puede escribir cualquier `update` mal filtrado                                         |
 | Vercel Domains para el enrutamiento | Cloudflare for SaaS          | El front ya está en Vercel; Cloudflare sumaba un proxy y otro certificado que mantener                           |

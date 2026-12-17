@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsUrl, Matches, MaxLength, MinLength } from 'class-validator';
 import { Trim } from '@shared/dtos/transforms';
+import { CURRENCY_CODES, CurrencyCode } from '@shared/geo/countries';
 
 /**
  * Conectar la cuenta de cobro de una tienda.
@@ -102,15 +103,18 @@ export class OrderCheckoutDto {
   redirectUrl!: string;
 }
 
-/** Lo que el navegador necesita para abrir el widget embebido de Wompi. */
+/** Lo que el navegador necesita para abrir el widget embebido de la pasarela. */
 export class PaymentWidgetDto {
   @ApiProperty({ description: 'Llave pública de la tienda en la pasarela.' })
   publicKey!: string;
 
-  @ApiProperty({ enum: ['COP'] })
-  currency!: 'COP';
+  @ApiProperty({ enum: CURRENCY_CODES })
+  currency!: CurrencyCode;
 
-  @ApiProperty({ description: 'Monto en centavos: el peso colombiano por 100.' })
+  @ApiProperty({
+    description:
+      'Monto en centavos, como lo pide la pasarela: COP y CLP por 100; MXN y PEN ya están en centavos.',
+  })
   amountInCents!: number;
 
   @ApiProperty({ description: 'Nuestra referencia del cobro.' })
@@ -133,8 +137,11 @@ export class PaymentLinkDto {
   @ApiProperty()
   reference!: string;
 
-  @ApiProperty()
-  amountCop!: number;
+  @ApiProperty({ description: 'Total del pedido, en la unidad mínima de su moneda.' })
+  amount!: number;
+
+  @ApiProperty({ enum: CURRENCY_CODES })
+  currency!: CurrencyCode;
 
   @ApiPropertyOptional({
     nullable: true,

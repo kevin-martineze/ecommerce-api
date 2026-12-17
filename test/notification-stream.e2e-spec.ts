@@ -31,7 +31,7 @@ interface Frame {
 const ORDER_ID = '44444444-4444-4444-8444-444444444444';
 
 function orderPaid(number: number): StoreNotificationEvent {
-  return { type: 'ORDER_PAID', data: { orderId: ORDER_ID, number, total: 89900 } };
+  return { type: 'ORDER_PAID', data: { orderId: ORDER_ID, number, total: 89900, currency: 'COP' } };
 }
 
 /** Lee un stream SSE de a pedazos y deja esperar por un evento. */

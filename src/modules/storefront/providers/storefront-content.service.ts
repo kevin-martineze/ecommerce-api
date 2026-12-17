@@ -13,6 +13,7 @@ import { DEFAULT_TEMPLATE } from '@shared/content/templates';
 import { readTheme } from '@shared/content/theme';
 import { PaymentGateway } from '@shared/payments/gateway';
 import { PrismaService } from '@db/prisma.service';
+import { storeRegion } from '@shared/geo/countries';
 import { PublicStoreResolver } from '@shared/tenancy/public-store.resolver';
 import { publicUrl } from '@shared/tenancy/public-url';
 
@@ -88,6 +89,7 @@ export class StorefrontContentService {
             },
             this.config.get('FRONTEND_URL', { infer: true }),
           ),
+          ...storeRegion(store),
         },
         // Toda tienda nace con ajustes (registro e importación los crean). El
         // valor vacío es solo para no tumbar la tienda si faltara la fila.

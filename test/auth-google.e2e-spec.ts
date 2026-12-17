@@ -117,7 +117,13 @@ describe('Entrar con Google (e2e)', () => {
         'POST',
         '/auth/google/register',
         undefined,
-        { signupToken, storeName: 'Tienda Google', storeSlug: slug, whatsappPhone: '573001234567' },
+        {
+          signupToken,
+          storeName: 'Tienda Google',
+          storeSlug: slug,
+          whatsappPhone: '573001234567',
+          country: 'CO',
+        },
       );
 
       expect(status).toBe(201);
@@ -145,6 +151,7 @@ describe('Entrar con Google (e2e)', () => {
           storeName: 'Otra',
           storeSlug: `e2e-google-${newSub()}`,
           whatsappPhone: '573001234567',
+          country: 'CO',
         },
       );
 

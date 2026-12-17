@@ -18,6 +18,7 @@ import {
 } from 'class-validator';
 import { MAX_QTY_PER_LINE } from '@shared/commerce/pricing';
 import { Trim } from '@shared/dtos/transforms';
+import { CURRENCY_CODES, CurrencyCode } from '@shared/geo/countries';
 
 /** Una línea del carrito: el navegador manda identificadores y cantidades, nunca precios. */
 export class CartLineDto {
@@ -258,6 +259,9 @@ export class OrderCreatedDto {
 
   @ApiProperty()
   total!: number;
+
+  @ApiProperty({ enum: CURRENCY_CODES, description: 'Moneda de los montos: la de la tienda.' })
+  currency!: CurrencyCode;
 }
 
 /** Detalle de un 409 `out_of_stock`: qué se pidió y qué queda. */
@@ -356,6 +360,12 @@ export class PublicOrderDto {
 
   @ApiProperty()
   total!: number;
+
+  @ApiProperty({
+    enum: CURRENCY_CODES,
+    description: 'Moneda de los montos del pedido, la de la tienda cuando se hizo.',
+  })
+  currency!: CurrencyCode;
 
   @ApiProperty({ nullable: true })
   whatsappOpenedAt!: Date | null;

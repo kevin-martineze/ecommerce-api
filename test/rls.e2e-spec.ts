@@ -91,8 +91,8 @@ describe('RLS (contra la base)', () => {
     const slug = `rls-${Date.now().toString(36)}`;
 
     const inserted = await owner.query<{ id: string }>(
-      `insert into stores (id, name, slug, updated_at)
-       values (gen_random_uuid(), 'RLS', $1, now()) returning id`,
+      `insert into stores (id, name, slug, country, currency, updated_at)
+       values (gen_random_uuid(), 'RLS', $1, 'CO', 'COP', now()) returning id`,
       [slug],
     );
     const storeId = inserted.rows[0]?.id;

@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 
 import { Client } from 'pg';
 
+import { countryOf } from '../src/shared/geo/countries';
 import { slugify } from '../src/shared/utils/slug';
 
 /**
@@ -46,6 +47,12 @@ const STORE_SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const INSERT_BATCH = 200;
 
 /**
+ * La tienda de Supabase era colombiana: todo estaba en pesos enteros, que es
+ * justo como se guarda el COP. Los montos se copian sin convertir.
+ */
+const SUPABASE_COUNTRY = countryOf('CO');
+
+/**
  * Tablas que se copian tal cual, en orden de dependencias.
  *
  * Las columnas se listan una a una y no con `select *`: si Supabase ganara una
@@ -55,7 +62,12 @@ const INSERT_BATCH = 200;
  * `categories.parent_id` va aparte: una categoría puede apuntar a otra que
  * todavía no se insertó.
  */
-const COPIED_TABLES: readonly { table: string; columns: readonly string[] }[] = [
+const COPIED_TABLES: readonly {
+  table: string;
+  columns: readonly string[];
+  /** Columnas que Supabase no tiene y la API exige: el mismo valor en todas las filas. */
+  fixed?: Readonly<Record<string, unknown>>;
+}[] = [
   { table: 'colors', columns: ['id', 'slug', 'name', 'hex', 'sort_order', 'active'] },
   { table: 'sizes', columns: ['id', 'label', 'sort_order', 'active'] },
   { table: 'categories', columns: ['id', 'slug', 'name', 'sort_order', 'active'] },
@@ -170,6 +182,7 @@ const COPIED_TABLES: readonly { table: string; columns: readonly string[] }[] = 
       'created_at',
       'updated_at',
     ],
+    fixed: { currency: SUPABASE_COUNTRY.currency },
   },
   {
     table: 'order_items',
@@ -387,15 +400,18 @@ async function insertRows(
   columns: readonly string[],
   rows: Row[],
   storeId: string,
+  fixed: Readonly<Record<string, unknown>> = {},
 ): Promise<void> {
-  const allColumns = ['store_id', ...columns];
+  const allColumns = ['store_id', ...columns, ...Object.keys(fixed)];
 
   for (let start = 0; start < rows.length; start += INSERT_BATCH) {
     const values: unknown[] = [];
 
     const tuples = rows.slice(start, start + INSERT_BATCH).map((row) => {
       const placeholders = allColumns.map((column) => {
-        values.push(column === 'store_id' ? storeId : (row[column] ?? null));
+        if (column === 'store_id') values.push(storeId);
+        else if (column in fixed) values.push(fixed[column]);
+        else values.push(row[column] ?? null);
 
         return `$${values.length}`;
       });
@@ -480,9 +496,16 @@ async function writeStore(
   const nextOrderNumber = orderNumbers.length > 0 ? Math.max(...orderNumbers) + 1 : 1;
 
   await client.query(
-    `insert into stores (id, name, slug, status, next_order_number, updated_at)
-     values ($1, $2, $3, 'ACTIVE', $4, now())`,
-    [storeId, target.name, target.slug, nextOrderNumber],
+    `insert into stores (id, name, slug, country, currency, status, next_order_number, updated_at)
+     values ($1, $2, $3, $4, $5, 'ACTIVE', $6, now())`,
+    [
+      storeId,
+      target.name,
+      target.slug,
+      SUPABASE_COUNTRY.code,
+      SUPABASE_COUNTRY.currency,
+      nextOrderNumber,
+    ],
   );
 
   // Desde acá todo está bajo RLS forzado, también para el rol dueño: sin el
@@ -523,8 +546,8 @@ async function writeStore(
     ],
   );
 
-  for (const { table, columns } of COPIED_TABLES) {
-    await insertRows(client, table, columns, data.tables[table] ?? [], storeId);
+  for (const { table, columns, fixed } of COPIED_TABLES) {
+    await insertRows(client, table, columns, data.tables[table] ?? [], storeId, fixed);
   }
 
   for (const { id, parent_id: parentId } of data.categoryParents) {

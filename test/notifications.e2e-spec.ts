@@ -40,7 +40,7 @@ const ORDER_ID = '44444444-4444-4444-8444-444444444444';
 function orderPaid(number: number): StoreNotificationEvent {
   return {
     type: 'ORDER_PAID',
-    data: { orderId: ORDER_ID, number, total: 89900 },
+    data: { orderId: ORDER_ID, number, total: 89900, currency: 'COP' },
   };
 }
 
@@ -155,7 +155,7 @@ describe('Avisos (e2e)', () => {
         expect.objectContaining({
           type: 'ORDER_PAID',
           readAt: null,
-          data: { orderId: ORDER_ID, number: 1, total: 89900 },
+          data: { orderId: ORDER_ID, number: 1, total: 89900, currency: 'COP' },
         }),
       ]);
       expect(theirs.body.unread).toBe(1);
@@ -246,7 +246,7 @@ describe('Avisos (e2e)', () => {
       await expect(
         notifications.notifyStore(owner.storeId, {
           type: 'ORDER_PAID',
-          data: { orderId: 'no-es-uuid', number: 5, total: 1 },
+          data: { orderId: 'no-es-uuid', number: 5, total: 1, currency: 'COP' },
         }),
       ).resolves.toBeUndefined();
 

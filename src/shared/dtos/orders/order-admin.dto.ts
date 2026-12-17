@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { OrderPaymentStatus, OrderStatus } from '@prisma/client';
 import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { QueryInt, Trim } from '@shared/dtos/transforms';
+import { CURRENCY_CODES, CurrencyCode } from '@shared/geo/countries';
 
 export const ORDERS_PER_PAGE = 20;
 
@@ -110,6 +111,12 @@ export class OrderAdminDto {
 
   @ApiProperty()
   total!: number;
+
+  @ApiProperty({
+    enum: CURRENCY_CODES,
+    description: 'Moneda de los montos del pedido, la de la tienda cuando se hizo.',
+  })
+  currency!: CurrencyCode;
 
   @ApiProperty({ nullable: true })
   whatsappOpenedAt!: Date | null;

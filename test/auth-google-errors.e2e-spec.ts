@@ -102,6 +102,7 @@ describe('Entrar con Google: rechazos (e2e)', () => {
       storeName: 'Tienda',
       storeSlug: 'e2e-google-inventado',
       whatsappPhone: '573001234567',
+      country: 'CO',
     });
 
     expect(status).toBe(401);

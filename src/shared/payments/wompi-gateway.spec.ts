@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { GatewayCredentials } from './gateway';
+import { GatewayCredentials, UnsupportedCurrencyError } from './gateway';
 import { WompiGateway } from './wompi-gateway';
 
 /**
@@ -21,12 +21,15 @@ const gateway = new WompiGateway('https://checkout.wompi.co/p/', keys);
 const sha256 = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex');
 
 /** Un evento como los que manda Wompi, con su firma bien hecha. */
-function evento(overrides: { status?: string; cents?: number; checksum?: string } = {}) {
+function evento(
+  overrides: { status?: string; cents?: number; checksum?: string; currency?: string } = {},
+) {
   const transaction = {
     id: 'trx-123',
     reference: 'sub-abc',
     status: overrides.status ?? 'APPROVED',
     amount_in_cents: overrides.cents ?? 99_000_00,
+    currency: overrides.currency ?? 'COP',
     payment_method_type: 'CARD',
   };
 
@@ -71,7 +74,7 @@ describe('WompiGateway', () => {
     it('va firmado, para que el monto no se pueda cambiar en la URL', () => {
       const { url } = gateway.checkout({
         reference: 'sub-abc',
-        amountCop: 99_000,
+        amount: { amount: 99_000, currency: 'COP' },
         description: 'Plan Pro',
         redirectUrl: 'https://globerce.store/admin/plan',
       });
@@ -92,7 +95,7 @@ describe('WompiGateway', () => {
     it('lleva la misma firma, monto y referencia que el enlace', () => {
       const session = gateway.checkout({
         reference: 'ord-77',
-        amountCop: 45_500,
+        amount: { amount: 45_500, currency: 'COP' },
         description: 'Pedido #77',
         redirectUrl: 'https://globerce.store/pedido/77',
         customerEmail: 'clienta@example.com',
@@ -144,14 +147,14 @@ describe('WompiGateway', () => {
 
       const event = await gateway.charge({
         reference: 'sub-abc',
-        amountCop: 99_000,
+        amount: { amount: 99_000, currency: 'COP' },
         description: 'Plan Pro',
         customerEmail: 'maria@correo.com',
         paymentSourceId: '1234',
       });
 
       expect(event.status).toBe('approved');
-      expect(event.amountCop).toBe(99_000);
+      expect(event.amount).toEqual({ amount: 99_000, currency: 'COP' });
     });
 
     it('el cobro se anuncia como iniciado por el comercio', async () => {
@@ -159,7 +162,7 @@ describe('WompiGateway', () => {
 
       await gateway.charge({
         reference: 'sub-abc',
-        amountCop: 99_000,
+        amount: { amount: 99_000, currency: 'COP' },
         description: 'Plan Pro',
         customerEmail: 'maria@correo.com',
         paymentSourceId: '1234',
@@ -180,7 +183,7 @@ describe('WompiGateway', () => {
       await expect(
         gateway.charge({
           reference: 'sub-abc',
-          amountCop: 99_000,
+          amount: { amount: 99_000, currency: 'COP' },
           description: 'Plan Pro',
           customerEmail: 'maria@correo.com',
           paymentSourceId: '1234',
@@ -195,7 +198,7 @@ describe('WompiGateway', () => {
         reference: 'sub-abc',
         transactionId: 'trx-123',
         status: 'approved',
-        amountCop: 99_000,
+        amount: { amount: 99_000, currency: 'COP' },
         method: 'card',
       });
     });
@@ -209,10 +212,50 @@ describe('WompiGateway', () => {
       expect(gateway.parseEvent(evento({ status: 'PENDING' }))?.status).toBe('pending');
     });
 
+    it('un evento en otra moneda no es nada que hayamos cobrado', () => {
+      expect(gateway.parseEvent(evento({ currency: 'USD' }))).toBeNull();
+    });
+
     it('lo que no es un evento de transacción se ignora', () => {
       expect(gateway.parseEvent({ ...evento(), event: 'nequi_token.updated' })).toBeNull();
       expect(gateway.parseEvent(null)).toBeNull();
       expect(gateway.parseEvent({ data: {} })).toBeNull();
+    });
+  });
+
+  describe('otra moneda', () => {
+    it('solo cobra pesos colombianos', () => {
+      expect(gateway.supportsCurrency('COP')).toBe(true);
+      expect(gateway.supportsCurrency('MXN')).toBe(false);
+    });
+
+    it('un enlace en pesos mexicanos se rechaza antes de armarlo', () => {
+      expect(() =>
+        gateway.checkout({
+          reference: 'ord-1',
+          amount: { amount: 129_950, currency: 'MXN' },
+          description: 'Pedido #1',
+          redirectUrl: 'https://globerce.store/pedido/1',
+        }),
+      ).toThrow(UnsupportedCurrencyError);
+    });
+
+    it('un cobro en soles no llega a la API de Wompi', async () => {
+      const originalFetch = globalThis.fetch;
+      const api = fingirApi({ data: { id: 'trx-9', status: 'APPROVED' } });
+
+      await expect(
+        gateway.charge({
+          reference: 'sub-abc',
+          amount: { amount: 4_990, currency: 'PEN' },
+          description: 'Plan',
+          customerEmail: 'maria@correo.com',
+          paymentSourceId: '1234',
+        }),
+      ).rejects.toThrow('wompi no cobra en PEN');
+      expect(api.llamadas).toHaveLength(0);
+
+      globalThis.fetch = originalFetch;
     });
   });
 });
