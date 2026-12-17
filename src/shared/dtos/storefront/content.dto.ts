@@ -4,6 +4,7 @@ import { STOREFRONT_TEMPLATES } from '@shared/content/templates';
 import { StoreThemeDto } from '@shared/dtos/content/settings.dto';
 import { FacetCategoryDto, ProductCardDto } from '@shared/dtos/storefront/product.dto';
 import { Trim } from '@shared/dtos/transforms';
+import { COUNTRY_CODES, CountryCode, CURRENCY_CODES, CurrencyCode } from '@shared/geo/countries';
 
 export class PublicStoreDto {
   @ApiProperty()
@@ -17,6 +18,18 @@ export class PublicStoreDto {
       'Dirección pública de la tienda: su dominio propio si está activo, o el subdominio.',
   })
   publicUrl!: string;
+
+  @ApiProperty({ enum: COUNTRY_CODES })
+  country!: CountryCode;
+
+  @ApiProperty({ enum: CURRENCY_CODES, description: 'Moneda de precios, totales y envíos.' })
+  currency!: CurrencyCode;
+
+  @ApiProperty({ enum: [0, 2], description: 'Los montos son enteros en la unidad mínima.' })
+  currencyDecimals!: 0 | 2;
+
+  @ApiProperty({ example: 'es-CO', description: 'Con qué formato se muestran los montos.' })
+  locale!: string;
 }
 
 export class PublicSettingsDto {

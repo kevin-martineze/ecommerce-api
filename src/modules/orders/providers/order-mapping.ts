@@ -1,6 +1,7 @@
 import { Order, OrderItem, Prisma } from '@prisma/client';
 import { PublicOrderDto } from '@shared/dtos/orders/checkout.dto';
 import { OrderAdminDto, OrderItemAdminDto } from '@shared/dtos/orders/order-admin.dto';
+import { currencyOf } from '@shared/geo/countries';
 
 /** Las líneas de un pedido no tienen fecha propia: se muestran en un orden estable y legible. */
 export const ITEMS_ORDER: Prisma.OrderItemOrderByWithRelationInput[] = [
@@ -26,6 +27,7 @@ export function toOrderAdmin(order: Order): OrderAdminDto {
     subtotal: order.subtotal,
     discount: order.discount,
     total: order.total,
+    currency: currencyOf(order.currency),
     whatsappOpenedAt: order.whatsappOpenedAt,
     adminNotes: order.adminNotes,
     paymentStatus: order.paymentStatus,
@@ -67,6 +69,7 @@ export function toPublicOrder(order: Order & { items: OrderItem[] }): PublicOrde
     subtotal: order.subtotal,
     discount: order.discount,
     total: order.total,
+    currency: currencyOf(order.currency),
     whatsappOpenedAt: order.whatsappOpenedAt,
     paymentStatus: order.paymentStatus,
     paidAt: order.paidAt,

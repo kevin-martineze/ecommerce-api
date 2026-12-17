@@ -23,7 +23,14 @@ const SECRET = 'un-secreto-de-pruebas-de-al-menos-32-caracteres';
 const STORE_ID = '6f1c2b1e-8d4a-4c3e-9f2a-1b2c3d4e5f60';
 const INVITED = 'invitada@gmail.com';
 
-const store = { id: STORE_ID, name: 'Tienda', slug: 'tienda', status: 'ACTIVE' };
+const store = {
+  id: STORE_ID,
+  name: 'Tienda',
+  slug: 'tienda',
+  status: 'ACTIVE',
+  country: 'CO',
+  currency: 'COP',
+};
 
 const invitation = { id: 'inv-1', storeId: STORE_ID, email: INVITED, role: 'STAFF' };
 

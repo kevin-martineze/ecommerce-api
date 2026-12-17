@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { COUNTRY_CODES, CountryCode, CURRENCY_CODES, CurrencyCode } from '@shared/geo/countries';
 
 export class SessionStoreDto {
   @ApiProperty()
@@ -12,6 +13,18 @@ export class SessionStoreDto {
 
   @ApiProperty({ enum: ['OWNER', 'STAFF'] })
   role!: string;
+
+  @ApiProperty({ enum: COUNTRY_CODES })
+  country!: CountryCode;
+
+  @ApiProperty({ enum: CURRENCY_CODES, description: 'Moneda de todos los montos de la tienda.' })
+  currency!: CurrencyCode;
+
+  @ApiProperty({ enum: [0, 2], description: 'Los montos son enteros en la unidad mínima.' })
+  currencyDecimals!: 0 | 2;
+
+  @ApiProperty({ example: 'es-CO' })
+  locale!: string;
 }
 
 export class SessionUserDto {

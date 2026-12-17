@@ -27,7 +27,7 @@ const profile: GoogleProfile = {
 
 const signIn = { code: 'code', codeVerifier: 'v'.repeat(43), redirectUri: 'https://x.test/cb' };
 
-const store = { id: 'store-1', name: 'Tienda', slug: 'tienda' };
+const store = { id: 'store-1', name: 'Tienda', slug: 'tienda', country: 'CO', currency: 'COP' };
 
 const userWithStores = {
   id: 'user-1',
@@ -109,7 +109,12 @@ async function errorCode(promise: Promise<unknown>): Promise<{ status: number; e
   throw new Error('Se esperaba un rechazo.');
 }
 
-const storeData = { storeName: 'Tienda', storeSlug: 'tienda-nueva', whatsappPhone: '573001234567' };
+const storeData = {
+  storeName: 'Tienda',
+  storeSlug: 'tienda-nueva',
+  whatsappPhone: '573001234567',
+  country: 'CO' as const,
+};
 
 describe('AuthService con Google', () => {
   it('una cuenta de Google ya vinculada entra en su primera tienda, sin tocar nada', async () => {

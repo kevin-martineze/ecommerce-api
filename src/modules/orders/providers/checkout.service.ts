@@ -30,6 +30,7 @@ import {
 } from '@shared/dtos/orders/checkout.dto';
 import { PublicStoreResolver } from '@shared/tenancy/public-store.resolver';
 import { startOfMonthInBogota } from '@shared/utils/bogota-time';
+import { currencyOf } from '@shared/geo/countries';
 import { blankToNull } from '@shared/utils/text';
 import { isUniqueViolation, PrismaService, TenantClient } from '@db/prisma.service';
 import { NotificationsService } from '@modules/notifications/providers/notifications.service';
@@ -65,6 +66,7 @@ const CREATED_SELECT = {
   discount: true,
   shippingCost: true,
   total: true,
+  currency: true,
 } satisfies Prisma.OrderSelect;
 
 type CreatedOrder = Prisma.OrderGetPayload<{ select: typeof CREATED_SELECT }>;
@@ -423,10 +425,12 @@ export class CheckoutService {
     // El número sale del contador de la tienda, incrementado con un UPDATE que
     // toma el lock de su fila: dos pedidos simultáneos no pueden llevarse el
     // mismo. Una secuencia global no sirve (ver `Store.nextOrderNumber`).
-    const [counter] = await tx.$queryRaw<{ number: number }[]>`
+    // La moneda sale de la misma fila: el pedido la copia y se lee solo, sin
+    // depender de la tienda de hoy.
+    const [counter] = await tx.$queryRaw<{ number: number; currency: string }[]>`
       update stores set next_order_number = next_order_number + 1
       where id = ${storeId}::uuid
-      returning next_order_number - 1 as number`;
+      returning next_order_number - 1 as number, currency`;
 
     if (!counter) {
       throw new NotFoundException('Esta tienda no existe.');
@@ -450,6 +454,7 @@ export class CheckoutService {
         subtotal: totals.subtotal,
         discount: totals.discount,
         total: totals.total,
+        currency: counter.currency,
         idempotencyKey,
       },
       select: CREATED_SELECT,
@@ -585,5 +590,6 @@ function toCreated(order: CreatedOrder): OrderCreatedDto {
     discount: order.discount,
     shippingCost: order.shippingCost,
     total: order.total,
+    currency: currencyOf(order.currency),
   };
 }

@@ -17,9 +17,13 @@
 //     el filtro explícito por `storeId`, no un reemplazo de él.
 //     Ver src/prisma/prisma.service.ts, metodo `forStore`.
 //
-//  3. El dinero se guarda en enteros de pesos colombianos. El COP no usa
-//     decimales y Float no puede representar dinero: 0.1 + 0.2 no es 0.3, y una
-//     factura no puede depender de eso.
+//  3. El dinero se guarda en enteros, en la unidad mínima de la moneda de la
+//     tienda (`Store.currency`). Cuántos decimales tiene cada moneda lo dice
+//     `src/shared/geo/countries.ts`: COP y CLP van en 0 —nadie cobra centavos
+//     de peso, y así los montos de las tiendas que ya existían no cambian—, MXN
+//     y PEN en centavos. Float no puede representar dinero: 0.1 + 0.2 no es
+//     0.3, y una factura no puede depender de eso. Un pedido copia la moneda de
+//     la tienda (`Order.currency`): se lee solo, sin depender de la tienda de hoy.
 //
 //  4. Los slugs son únicos POR TIENDA, no globales: `@@unique([storeId, slug])`.
 //     Que dos tiendas tengan un producto "vestido-negro" es lo normal, no un
@@ -103,6 +107,14 @@ model Store {
   customDomainError      String?             @map("custom_domain_error")
   /// Cuándo se registró el host. Un `pending` de más de 7 días se libera solo.
   customDomainAddedAt    DateTime?           @map("custom_domain_added_at") @db.Timestamptz(6)
+
+  /// País de la tienda, ISO 3166-1 alfa-2. Sale del registro y no cambia: arrastra
+  /// moneda, pasarela, zona horaria e impuestos. Un CHECK lo ata al catálogo de
+  /// `shared/geo/countries.ts`.
+  country  String @db.Char(2)
+  /// Moneda en la que vende, ISO 4217. Nace con la del país y solo se cambia
+  /// mientras la tienda no tenga pedidos (ver nota 3).
+  currency String @db.Char(3)
 
   status StoreStatus @default(TRIAL)
 
@@ -641,7 +653,7 @@ model Product {
 
   categoryId String? @map("category_id") @db.Uuid
 
-  /// Precio en pesos enteros. Una variante puede pisarlo con `priceOverride`.
+  /// Precio en la unidad mínima de la moneda de la tienda (nota 3). Una variante puede pisarlo con `priceOverride`.
   basePrice Int @map("base_price")
 
   /// Precio tachado. Solo se pinta si es mayor que `basePrice`.
@@ -1022,6 +1034,9 @@ model Order {
   subtotal Int
   discount Int @default(0)
   total    Int
+
+  /// Moneda de los montos del pedido, copiada de la tienda al crearlo (nota 3).
+  currency String @db.Char(3)
 
   /// Cómo va el COBRO, que no es cómo va el pedido: una venta contra entrega
   /// está confirmada y sin pagar, y una pagada puede terminar cancelada.

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -15,7 +16,11 @@ import {
   GoogleSignInResultDto,
 } from '@shared/dtos/auth/google.dto';
 import { LoginDto } from '@shared/dtos/auth/login.dto';
-import { CreateStoreDto, RegisterStoreDto } from '@shared/dtos/auth/register-store.dto';
+import {
+  COUNTRY_NOT_OFFERED,
+  CreateStoreDto,
+  RegisterStoreDto,
+} from '@shared/dtos/auth/register-store.dto';
 import {
   MeResponseDto,
   SessionResponseDto,
@@ -24,6 +29,7 @@ import {
 import { AccountDisabledException } from '@shared/errors/account-disabled';
 import { Mailer } from '@shared/mail/mailer';
 import { googleLinkedMail } from '@shared/mail/templates';
+import { Country, offeredCountries, storeRegion } from '@shared/geo/countries';
 import { NotificationsService } from '@modules/notifications/providers/notifications.service';
 import { PrismaService, TenantClient } from '@db/prisma.service';
 
@@ -240,7 +246,7 @@ export class AuthService {
 
   private async createOwnerWithStore(
     owner: NewOwner,
-    dto: Pick<RegisterStoreDto, 'storeName' | 'storeSlug' | 'whatsappPhone' | 'planCode'>,
+    dto: NewStore,
     context: RequestContext,
   ): Promise<SessionResponseDto> {
     const { user, store } = await this.prisma.withTransaction(async (tx) => {
@@ -288,7 +294,9 @@ export class AuthService {
     return {
       ...issued,
       user: { id: user.id, email: user.email, fullName: user.fullName },
-      stores: [{ id: store.id, name: store.name, slug: store.slug, role: 'OWNER' }],
+      stores: [
+        { id: store.id, name: store.name, slug: store.slug, role: 'OWNER', ...storeRegion(store) },
+      ],
       activeStoreId: store.id,
     };
   }
@@ -508,11 +516,7 @@ export class AuthService {
    * contexto justo después de crear la tienda y justo antes de lo primero que
    * RLS protege.
    */
-  private async provisionStore(
-    tx: TenantClient,
-    userId: string,
-    dto: Pick<RegisterStoreDto, 'storeName' | 'storeSlug' | 'whatsappPhone' | 'planCode'>,
-  ) {
+  private async provisionStore(tx: TenantClient, userId: string, dto: NewStore) {
     // El plan que eligió en la web. Uno retirado o inventado cae en el básico:
     // no es motivo para que el registro falle después de crear la cuenta.
     const chosen = dto.planCode
@@ -522,10 +526,16 @@ export class AuthService {
         })
       : null;
 
+    // La moneda sale del país. Se puede cambiar en los ajustes mientras la
+    // tienda no tenga pedidos; el país, nunca.
+    const country = offeredCountry(dto.country);
+
     const store = await tx.store.create({
       data: {
         name: dto.storeName.trim(),
         slug: dto.storeSlug,
+        country: country.code,
+        currency: country.currency,
         status: 'TRIAL',
         trialEndsAt: daysFromNow(TRIAL_DAYS),
       },
@@ -715,9 +725,15 @@ export class AuthService {
   }
 }
 
+/** Lo que se pide para abrir una tienda, venga del registro, de Google o de una cuenta que ya existe. */
+type NewStore = Pick<
+  RegisterStoreDto,
+  'storeName' | 'storeSlug' | 'whatsappPhone' | 'planCode' | 'country'
+>;
+
 interface MembershipWithStore {
   role: string;
-  store: { id: string; name: string; slug: string };
+  store: { id: string; name: string; slug: string; country: string; currency: string };
 }
 
 function toSessionStores(memberships: MembershipWithStore[]): SessionStoreDto[] {
@@ -726,7 +742,26 @@ function toSessionStores(memberships: MembershipWithStore[]): SessionStoreDto[] 
     name: membership.store.name,
     slug: membership.store.slug,
     role: membership.role,
+    ...storeRegion(membership.store),
   }));
+}
+
+/**
+ * El país de una tienda nueva, si se abren tiendas ahí. Se comprueba dentro
+ * de la transacción del alta: si falla, tampoco queda la cuenta.
+ */
+function offeredCountry(code: string): Country {
+  const country = offeredCountries().find((candidate) => candidate.code === code);
+
+  if (!country) {
+    throw new BadRequestException({
+      message: COUNTRY_NOT_OFFERED,
+      error: 'country_not_offered',
+      details: [COUNTRY_NOT_OFFERED],
+    });
+  }
+
+  return country;
 }
 
 function daysFromNow(days: number): Date {

@@ -90,6 +90,7 @@ describe('Cuenta con Google: cómo entra, contraseña y desconectar (e2e)', () =
       storeName: `Tienda ${label}`,
       storeSlug: `e2e-google-${newSub()}`,
       whatsappPhone: '573001234567',
+      country: 'CO',
     });
 
     if (created.status !== 201 || !created.body.activeStoreId) {

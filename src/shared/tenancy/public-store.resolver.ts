@@ -10,6 +10,8 @@ export interface PublicStore {
   status: StoreStatus;
   customDomain: string | null;
   customDomainStatus: CustomDomainStatus | null;
+  country: string;
+  currency: string;
 }
 
 /**
@@ -41,6 +43,8 @@ export class PublicStoreResolver {
         status: true,
         customDomain: true,
         customDomainStatus: true,
+        country: true,
+        currency: true,
       },
     });
 
@@ -55,6 +59,8 @@ export class PublicStoreResolver {
       status: store.status,
       customDomain: store.customDomain,
       customDomainStatus: store.customDomainStatus,
+      country: store.country,
+      currency: store.currency,
     };
   }
 }

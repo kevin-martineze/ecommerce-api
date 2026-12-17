@@ -156,6 +156,7 @@ describe('Cuenta y equipo (e2e)', () => {
         storeName: 'Segunda tienda',
         storeSlug: slug,
         whatsappPhone: '573001234567',
+        country: 'CO',
         refreshToken: owner.refreshToken,
       });
 

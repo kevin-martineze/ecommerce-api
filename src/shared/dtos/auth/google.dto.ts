@@ -69,6 +69,7 @@ export class GoogleRegisterDto extends PickType(RegisterStoreDto, [
   'storeSlug',
   'whatsappPhone',
   'planCode',
+  'country',
 ] as const) {
   @ApiProperty({ description: 'El que devolvió /auth/google con `signup_required`.' })
   @IsString()

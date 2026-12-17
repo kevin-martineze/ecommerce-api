@@ -9,8 +9,19 @@ import {
   MinLength,
 } from 'class-validator';
 import { Trim } from '@shared/dtos/transforms';
+import { CountryCode, offeredCountries } from '@shared/geo/countries';
 import { RESERVED_SLUGS } from '@shared/tenancy/reserved-slugs';
 import { STORE_SLUG_MESSAGE, STORE_SLUG_PATTERN } from '@shared/tenancy/store-slug';
+
+/** Los países donde se abren tiendas hoy: los del catálogo con alguna pasarela. */
+const OFFERED_COUNTRIES = offeredCountries().map((country) => country.code);
+
+/**
+ * Lo que responde un país que no está en el catálogo. Lo comprueba el
+ * servicio y no el DTO, para que el texto llegue en `message` y no solo
+ * mezclado en `details` con el resto de la validación.
+ */
+export const COUNTRY_NOT_OFFERED = 'Todavía no abrimos tiendas en ese país.';
 
 /**
  * Alta de una tienda nueva junto con la cuenta de su dueña.
@@ -70,6 +81,18 @@ export class RegisterStoreDto {
   whatsappPhone!: string;
 
   /**
+   * País de la tienda. No cambia después: de él salen la moneda, la pasarela y
+   * la zona horaria. La moneda no se pide: es la del país.
+   */
+  @ApiProperty({
+    enum: OFFERED_COUNTRIES,
+    example: 'CO',
+    description: 'ISO 3166-1 alfa-2. Uno que no esté en `GET /public/countries` es 400.',
+  })
+  @IsString({ message: 'Elige el país de la tienda.' })
+  country!: CountryCode;
+
+  /**
    * Plan con el que arranca la prueba. Sin él, el más barato: quien no eligió
    * no tiene por qué empezar en el caro.
    */
@@ -87,6 +110,7 @@ export class CreateStoreDto extends PickType(RegisterStoreDto, [
   'storeSlug',
   'whatsappPhone',
   'planCode',
+  'country',
 ] as const) {
   @ApiProperty({ description: 'Refresh token de la sesión actual: se cierra y se emite otra.' })
   @IsString()

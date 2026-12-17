@@ -88,7 +88,7 @@ export interface TestApp {
     fields?: Record<string, string>,
   ): Promise<TestResponse<T>>;
   /** Registra una tienda con su dueña y devuelve la sesión recién emitida. */
-  register(label: string, planCode?: string): Promise<Session>;
+  register(label: string, planCode?: string, country?: string): Promise<Session>;
   /**
    * Un producto con sus ejes y sus variantes: el punto de partida de casi
    * toda prueba.
@@ -337,7 +337,7 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
       return detalle.body;
     },
 
-    async register(label: string, planCode?: string): Promise<Session> {
+    async register(label: string, planCode?: string, country = 'CO'): Promise<Session> {
       const email = `e2e-${label}-${run}@tienda.test`;
       const slug = `e2e-${label}-${run}`;
 
@@ -352,6 +352,7 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
         storeName: `Tienda ${label}`,
         storeSlug: slug,
         whatsappPhone: '573001234567',
+        country,
         ...(planCode ? { planCode } : {}),
       });
 

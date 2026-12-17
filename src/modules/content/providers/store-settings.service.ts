@@ -1,14 +1,22 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma, StoreSettings } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { Env } from '@shared/config/env';
 import { Assistant } from '@shared/ai/assistant';
 import { isEmptyTheme, readTheme } from '@shared/content/theme';
 import {
+  CURRENCY_NOT_CHARGEABLE,
   StoreSettingsDto,
   UpdateStoreSettingsDto,
   UpdateStoreThemeDto,
 } from '@shared/dtos/content/settings.dto';
+import { chargeableCurrencies, countryOf, CurrencyCode, storeRegion } from '@shared/geo/countries';
 import { iconKey, logoKey, newStoragePath, processIcon, processLogo } from '@shared/media/images';
 import { Upload } from '@shared/media/upload';
 import { MediaStorage } from '@shared/storage/media-storage';
@@ -46,6 +54,8 @@ const STORE_FIELDS = {
   status: true,
   customDomain: true,
   customDomainStatus: true,
+  country: true,
+  currency: true,
 } satisfies Prisma.StoreSelect;
 
 @Injectable()
@@ -109,6 +119,10 @@ export class StoreSettingsService {
         await tx.store.update({ where: { id: storeId }, data: { name: dto.storeName } });
       }
 
+      if (dto.currency) {
+        await this.changeCurrency(tx, storeId, dto.currency);
+      }
+
       const settings = await tx.storeSettings.update({
         where: { storeId },
         data: {
@@ -140,6 +154,45 @@ export class StoreSettingsService {
         this.config.get('FRONTEND_URL', { infer: true }),
       );
     });
+  }
+
+  /**
+   * Cambia la moneda de la tienda, si se puede.
+   *
+   * La fila de la tienda se bloquea antes de contar pedidos: crear un pedido
+   * pasa por esa misma fila (el contador de números), así que un pedido que
+   * entra a la vez o espera y nace en la moneda nueva, o se cuenta y la
+   * moneda no cambia. Mandar la moneda que ya tiene no es un cambio.
+   */
+  private async changeCurrency(
+    tx: TenantClient,
+    storeId: string,
+    currency: CurrencyCode,
+  ): Promise<void> {
+    const [store] = await tx.$queryRaw<{ country: string; currency: string }[]>`
+      select country, currency from stores where id = ${storeId}::uuid for update`;
+
+    if (!store) {
+      throw new NotFoundException(MISSING);
+    }
+
+    if (store.currency === currency) return;
+
+    if (!chargeableCurrencies(countryOf(store.country)).includes(currency)) {
+      throw new BadRequestException({
+        message: CURRENCY_NOT_CHARGEABLE,
+        error: 'currency_not_chargeable',
+      });
+    }
+
+    if ((await tx.order.count({ where: { storeId } })) > 0) {
+      throw new ConflictException({
+        message: 'La moneda no se puede cambiar cuando la tienda ya tiene pedidos.',
+        error: 'currency_locked',
+      });
+    }
+
+    await tx.store.update({ where: { id: storeId }, data: { currency } });
   }
 
   /** Sube el logo. Reemplaza el anterior. */
@@ -297,6 +350,7 @@ function toDto(
     template: settings.template,
     theme: readTheme(settings.theme),
     assistant,
+    ...storeRegion(store),
     updatedAt: settings.updatedAt,
   };
 }

@@ -108,6 +108,7 @@ describe('cambio de subdominio', () => {
       storeName: 'Tienda ladrona',
       storeSlug: original,
       whatsappPhone: '573001234567',
+      country: 'CO',
     });
 
     expect(status).toBe(409);
