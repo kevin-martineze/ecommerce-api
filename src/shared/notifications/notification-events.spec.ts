@@ -17,6 +17,33 @@ describe('avisos de tienda', () => {
     expect(parsed.success).toBe(true);
   });
 
+  it('lleva la moneda del pedido', () => {
+    const parsed = storeNotificationEventSchema.parse({
+      type: 'ORDER_PAID',
+      data: { orderId: ORDER, number: 12, total: 300140, currency: 'MXN' },
+    });
+
+    expect(parsed.data).toMatchObject({ total: 300140, currency: 'MXN' });
+  });
+
+  it('un aviso guardado sin moneda se lee en pesos colombianos', () => {
+    const parsed = storeNotificationEventSchema.parse({
+      type: 'ORDER_PAID',
+      data: { orderId: ORDER, number: 12, total: 89900 },
+    });
+
+    expect(parsed.data).toMatchObject({ currency: 'COP' });
+  });
+
+  it('rechaza una moneda fuera del catálogo', () => {
+    const parsed = storeNotificationEventSchema.safeParse({
+      type: 'ORDER_PAID',
+      data: { orderId: ORDER, number: 12, total: 89900, currency: 'USD' },
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
   it('rechaza un aviso con datos de la clienta', () => {
     const parsed = storeNotificationEventSchema.safeParse({
       type: 'ORDER_PLACED',

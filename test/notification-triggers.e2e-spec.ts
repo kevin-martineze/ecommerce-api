@@ -132,6 +132,7 @@ describe('Disparadores de avisos (e2e)', () => {
         orderId: order.id,
         number: order.number,
         total: order.total,
+        currency: 'COP',
         itemCount: 2,
         paid: false,
       });
@@ -198,6 +199,7 @@ describe('Disparadores de avisos (e2e)', () => {
         orderId: order.id,
         number: order.number,
         total: order.total,
+        currency: 'COP',
       });
     });
 

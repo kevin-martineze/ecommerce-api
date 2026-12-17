@@ -32,7 +32,7 @@ class FakePushSender extends PushSender {
 }
 
 function orderPaid(number: number): StoreNotificationEvent {
-  return { type: 'ORDER_PAID', data: { orderId: ORDER_ID, number, total: 89900 } };
+  return { type: 'ORDER_PAID', data: { orderId: ORDER_ID, number, total: 89900, currency: 'COP' } };
 }
 
 let counter = 0;
@@ -155,7 +155,7 @@ describe('Avisos push (e2e)', () => {
     expect(JSON.parse(delivered?.payload ?? 'null')).toEqual({
       id: expect.any(String),
       type: 'ORDER_PAID',
-      data: { orderId: ORDER_ID, number: 7, total: 89900 },
+      data: { orderId: ORDER_ID, number: 7, total: 89900, currency: 'COP' },
       readAt: null,
       createdAt: expect.any(String),
     });

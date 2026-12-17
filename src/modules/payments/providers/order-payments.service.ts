@@ -20,6 +20,7 @@ interface PaidOrder {
   id: string;
   number: number;
   total: number;
+  currency: string;
 }
 
 /**
@@ -225,7 +226,12 @@ export class OrderPaymentsService {
     if (paid) {
       await this.notifications.notifyStore(storeId, {
         type: 'ORDER_PAID',
-        data: { orderId: paid.id, number: paid.number, total: paid.total },
+        data: {
+          orderId: paid.id,
+          number: paid.number,
+          total: paid.total,
+          currency: currencyOf(paid.currency),
+        },
       });
     }
   }

@@ -260,6 +260,7 @@ export class CheckoutService {
           orderId: placed.order.id,
           number: placed.order.number,
           total: placed.order.total,
+          currency: placed.order.currency,
           itemCount: placed.itemCount,
           // Un pedido nace sin pagar: el pago en línea llega después, con su evento.
           paid: false,

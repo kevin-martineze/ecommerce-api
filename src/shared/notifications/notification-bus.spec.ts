@@ -12,7 +12,12 @@ function notification(id: string): NotificationDto {
     createdAt: '2026-11-20T12:00:00.000Z',
     readAt: null,
     type: 'ORDER_PAID',
-    data: { orderId: '44444444-4444-4444-8444-444444444444', number: 7, total: 89900 },
+    data: {
+      orderId: '44444444-4444-4444-8444-444444444444',
+      number: 7,
+      total: 89900,
+      currency: 'COP',
+    },
   };
 }
 
